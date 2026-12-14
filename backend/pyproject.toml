@@ -8,18 +8,20 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "anthropic>=2.8,<3",
+    "fastapi",
     "inflect",
     "python-dotenv",
     "psycopg2-binary",
     "recipe-scrapers",
     "requests",
+    "uvicorn",
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = ["pytest", "httpx"]  # httpx: FastAPI's TestClient
 # Only for the one-off scripts that build and load the postcode -> climate data:
 #   pip install --group data
 data = ["numpy", "pandas", "geopandas", "rasterio", "xarray", "netCDF4"]

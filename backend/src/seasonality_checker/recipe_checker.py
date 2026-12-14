@@ -60,7 +60,11 @@ class LineResult:
 @dataclass(frozen=True)
 class ProduceResult:
     name: str
-    in_season: bool | None  # None: no seasonality data for this climate
+    # Months 1-12; the season runs over New Year when season_end < season_start (e.g. 11 -> 2).
+    # All three are None when there's no seasonality data for this climate.
+    season_start: int | None
+    season_end: int | None
+    in_season: bool | None  # in the requested month
 
 
 @dataclass(frozen=True)
@@ -187,12 +191,17 @@ def _build_result(
 
     seasons = seasonality.get_seasonality(produce_names, climate_id)
     by_name = {season.name: season for season in seasons}
-    produce = [
-        ProduceResult(
-            name, by_name[name].is_in_season(month) if name in by_name else None
-        )
-        for name in produce_names
-    ]
+    produce = []
+    for name in produce_names:
+        season = by_name.get(name)
+        if season is None:
+            produce.append(ProduceResult(name, None, None, None))
+        else:
+            produce.append(
+                ProduceResult(
+                    name, season.season_start, season.season_end, season.is_in_season(month)
+                )
+            )
 
     return RecipeResult(
         recipe_id=stored.id,

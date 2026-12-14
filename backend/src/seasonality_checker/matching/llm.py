@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-from anthropic import Anthropic
+from anthropic import Anthropic, APIError
 from dotenv import load_dotenv
 
 from seasonality_checker.db import get_connection
@@ -22,6 +22,10 @@ def get_produce_names() -> list[str]:
 class LlmMatch:
     produce: str  # canonical name, e.g. "raspberry"
     phrase: str  # the words in the line that name it, e.g. "rasberries" (used to suggest aliases)
+
+
+class LlmFailed(Exception):
+    """The Claude call failed or returned something unusable. Worth retrying later."""
 
 
 TOOL_NAME = "return_line_matches"
@@ -58,10 +62,33 @@ def match_lines(lines: list[str]) -> list[list[LlmMatch]]:
         return []
 
     load_dotenv()
-    client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
+    client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"), timeout=60)
     produce_names = get_produce_names()
 
-    response = client.messages.create(
+    try:
+        response = _create_message(client, lines, produce_names)
+    except APIError as error:
+        raise LlmFailed(f"Claude API error: {error}") from error
+
+    if response.stop_reason == "max_tokens":
+        raise LlmFailed(f"Claude's response was cut off at max_tokens ({len(lines)} lines)")
+
+    tool_use = next(
+        (
+            block
+            for block in response.content
+            if block.type == "tool_use" and block.name == TOOL_NAME
+        ),
+        None,
+    )
+    if tool_use is None:
+        raise LlmFailed(f"Claude did not call {TOOL_NAME} (stop_reason={response.stop_reason})")
+
+    return parse_results(tool_use.input, len(lines))
+
+
+def _create_message(client: Anthropic, lines: list[str], produce_names: list[str]):
+    return client.messages.create(
         model="claude-haiku-5-5",
         max_tokens=4096,
         system=SYSTEM_PROMPT.format(
@@ -78,26 +105,6 @@ def match_lines(lines: list[str]) -> list[list[LlmMatch]]:
         tools=[build_tool(produce_names)],
         tool_choice={"type": "tool", "name": TOOL_NAME},
     )
-
-    if response.stop_reason == "max_tokens":
-        raise RuntimeError(
-            f"Claude's response was cut off at max_tokens ({len(lines)} lines)"
-        )
-
-    tool_use = next(
-        (
-            block
-            for block in response.content
-            if block.type == "tool_use" and block.name == TOOL_NAME
-        ),
-        None,
-    )
-    if tool_use is None:
-        raise RuntimeError(
-            f"Claude did not call {TOOL_NAME} (stop_reason={response.stop_reason})"
-        )
-
-    return parse_results(tool_use.input, len(lines))
 
 
 def build_tool(produce_names: list[str]) -> dict[str, Any]:
