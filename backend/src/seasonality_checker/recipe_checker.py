@@ -60,7 +60,12 @@ class LineResult:
 @dataclass(frozen=True)
 class ProduceResult:
     name: str
-    in_season: bool | None  # None: no seasonality data for this climate
+    # season_start/season_end are months 1-12; the season runs over New Year when end < start.
+    # Both are None when there's no season: in_season is then False if it isn't grown in this
+    # climate, or None if there's no seasonality data at all.
+    season_start: int | None
+    season_end: int | None
+    in_season: bool | None  # in the requested month
 
 
 @dataclass(frozen=True)
@@ -167,9 +172,7 @@ def _validate_month(month: int | None) -> int:
 def _build_result(
     stored: recipe_store.StoredRecipe, climate_id: int, month: int
 ) -> RecipeResult:
-    lookup_matches = lookup.match_lines(
-        [line.text for line in stored.lines]
-    )
+    lookup_matches = lookup.match_lines([line.text for line in stored.lines])
 
     lines = []
     for index, (line, found) in enumerate(zip(stored.lines, lookup_matches)):
@@ -187,12 +190,29 @@ def _build_result(
 
     seasons = seasonality.get_seasonality(produce_names, climate_id)
     by_name = {season.name: season for season in seasons}
-    produce = [
-        ProduceResult(
-            name, by_name[name].is_in_season(month) if name in by_name else None
-        )
-        for name in produce_names
-    ]
+    produce = []
+    for name in produce_names:
+        season = by_name.get(name)
+        if season is None:
+            produce.append(ProduceResult(name, None, None, None))
+        elif not season.grows_here:
+            produce.append(
+                ProduceResult(
+                    name,
+                    None,
+                    None,
+                    False,
+                )
+            )
+        else:
+            produce.append(
+                ProduceResult(
+                    name,
+                    season.season_start,
+                    season.season_end,
+                    season.is_in_season(month),
+                )
+            )
 
     return RecipeResult(
         recipe_id=stored.id,
