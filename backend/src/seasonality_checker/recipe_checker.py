@@ -60,8 +60,9 @@ class LineResult:
 @dataclass(frozen=True)
 class ProduceResult:
     name: str
-    # Months 1-12; the season runs over New Year when season_end < season_start (e.g. 11 -> 2).
-    # All three are None when there's no seasonality data for this climate.
+    # season_start/season_end are months 1-12; the season runs over New Year when end < start.
+    # Both are None when there's no season: in_season is then False if it isn't grown in this
+    # climate, or None if there's no seasonality data at all.
     season_start: int | None
     season_end: int | None
     in_season: bool | None  # in the requested month
@@ -171,9 +172,7 @@ def _validate_month(month: int | None) -> int:
 def _build_result(
     stored: recipe_store.StoredRecipe, climate_id: int, month: int
 ) -> RecipeResult:
-    lookup_matches = lookup.match_lines(
-        [line.text for line in stored.lines]
-    )
+    lookup_matches = lookup.match_lines([line.text for line in stored.lines])
 
     lines = []
     for index, (line, found) in enumerate(zip(stored.lines, lookup_matches)):
@@ -196,10 +195,22 @@ def _build_result(
         season = by_name.get(name)
         if season is None:
             produce.append(ProduceResult(name, None, None, None))
+        elif not season.grows_here:
+            produce.append(
+                ProduceResult(
+                    name,
+                    None,
+                    None,
+                    False,
+                )
+            )
         else:
             produce.append(
                 ProduceResult(
-                    name, season.season_start, season.season_end, season.is_in_season(month)
+                    name,
+                    season.season_start,
+                    season.season_end,
+                    season.is_in_season(month),
                 )
             )
 

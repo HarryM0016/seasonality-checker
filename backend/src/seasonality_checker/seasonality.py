@@ -1,8 +1,8 @@
 """When produce is in season, and how seasonal a recipe is in each month.
 
-    get_climate_id(postcode)            postcode -> climate zone
-    get_seasonality(names, climate_id)  produce names -> their season ranges in that climate
-    score_recipe(seasons)               season ranges -> a score for each month
+get_climate_id(postcode)            postcode -> climate zone
+get_seasonality(names, climate_id)  produce names -> their season ranges in that climate
+score_recipe(seasons)               season ranges -> a score for each month
 """
 
 from dataclasses import dataclass
@@ -13,10 +13,17 @@ from seasonality_checker.db import get_connection
 @dataclass(frozen=True)
 class ProduceSeason:
     name: str
-    season_start: int  # month, 1-12
-    season_end: int  # month, 1-12; may be before season_start for seasons spanning New Year
+    # Months 1-12; 0 and 0 means it isn't grown in this climate (never in season).
+    season_start: int
+    season_end: int
+
+    @property
+    def grows_here(self) -> bool:
+        return not (self.season_start == 0 and self.season_end == 0)
 
     def is_in_season(self, month: int) -> bool:
+        if not self.grows_here:
+            return False
         if self.season_start <= self.season_end:
             return self.season_start <= month <= self.season_end
         return month >= self.season_start or month <= self.season_end
@@ -61,7 +68,9 @@ def get_seasonality(produce_names: list[str], climate_id: int) -> list[ProduceSe
         )
         ranges = {name: (start, end) for name, start, end in cursor.fetchall()}
 
-    return [ProduceSeason(name, *ranges[name]) for name in produce_names if name in ranges]
+    return [
+        ProduceSeason(name, *ranges[name]) for name in produce_names if name in ranges
+    ]
 
 
 def score_recipe(seasons: list[ProduceSeason]) -> list[float]:
@@ -71,6 +80,10 @@ def score_recipe(seasons: list[ProduceSeason]) -> list[float]:
         sum(season.is_in_season(month) for season in seasons) for month in range(1, 13)
     ]
     return [
-        round((0.5 * counts[month - 1] + counts[month] + 0.5 * counts[(month + 1) % 12]) / 3, 2)
+        round(
+            (0.5 * counts[month - 1] + counts[month] + 0.5 * counts[(month + 1) % 12])
+            / 3,
+            2,
+        )
         for month in range(12)
     ]

@@ -31,11 +31,20 @@ RECIPE_LINES = [
     "200g spaghetti",  # nothing
     "20 rasberries",  # misspelt: lookup misses it
     "1 bunch testherb",  # lookup finds testherb (made up: has no seasonality data)
+    "1 juicy mango",  # not grown in Melbourne
 ]
 
-LOOKUP = {"2 lemons, juiced": ["lemon"], "1 bunch testherb": ["testherb"]}
+LOOKUP = {
+    "2 lemons, juiced": ["lemon"],
+    "1 bunch testherb": ["testherb"],
+    "1 juicy mango": ["mango"],
+}
 
-SEASONS = {"lemon": (6, 9), "raspberry": (12, 2)}  # testherb deliberately missing
+SEASONS = {
+    "lemon": (6, 9),
+    "raspberry": (12, 2),
+    "mango": (0, 0),
+}  # testherb deliberately missing
 
 
 class Fakes:
@@ -61,7 +70,9 @@ class Fakes:
         )
         patch(recipe_checker.lookup, "match_lines", self.lookup)
         patch(recipe_checker.llm, "match_lines", self.llm)
-        patch(recipe_checker.alias_suggestions, "save_suggestions", self.save_suggestions)
+        patch(
+            recipe_checker.alias_suggestions, "save_suggestions", self.save_suggestions
+        )
         patch(recipe_checker.seasonality, "get_climate_id", self.climate_id)
         patch(recipe_checker.seasonality, "get_seasonality", self.seasonality)
 
@@ -104,7 +115,9 @@ class Fakes:
         return 6 if postcode == "3000" else None
 
     def seasonality(self, names, climate_id):
-        return [ProduceSeason(name, *SEASONS[name]) for name in names if name in SEASONS]
+        return [
+            ProduceSeason(name, *SEASONS[name]) for name in names if name in SEASONS
+        ]
 
 
 @pytest.fixture
@@ -145,17 +158,31 @@ def test_normalise_url(url, expected):
 def test_check_recipe_labels_each_line(fakes):
     result = check_recipe(URL, "3000", month=7)
 
-    assert [line.produce for line in result.lines] == [["lemon"], [], [], ["testherb"]]
-    assert methods(result) == ["lookup", "none", "none", "lookup"]
+    assert [line.produce for line in result.lines] == [
+        ["lemon"],
+        [],
+        [],
+        ["testherb"],
+        ["mango"],
+    ]
+    assert methods(result) == ["lookup", "none", "none", "lookup", "lookup"]
     assert fakes.llm_calls == []  # Claude is never called by a plain check
 
 
 def test_check_recipe_reports_seasonality(fakes):
     result = check_recipe(URL, "3000", month=7)
 
-    assert [(p.name, p.season_start, p.season_end, p.in_season) for p in result.produce] == [
+    assert [
+        (p.name, p.season_start, p.season_end, p.in_season) for p in result.produce
+    ] == [
         ("lemon", 6, 9, True),
-        ("testherb", None, None, None),  # no data for this climate: shown, but not scored
+        (
+            "testherb",
+            None,
+            None,
+            None,
+        ),  # no data for this climate: shown, but not scored
+        ("mango", None, None, False),
     ]
     assert len(result.monthly_scores) == 12
 
@@ -195,7 +222,7 @@ def test_recheck_sends_only_selected_lines_to_claude(fakes):
     result = recheck_lines(recipe_id, [2, 1], "3000", month=1)
 
     assert fakes.llm_calls == [["200g spaghetti", "20 rasberries"]]  # sorted by index
-    assert methods(result) == ["lookup", "llm", "llm", "lookup"]
+    assert methods(result) == ["lookup", "llm", "llm", "lookup", "lookup"]
     assert result.lines[1].produce == []  # checked, nothing found
     assert result.lines[2].produce == ["raspberry"]
     assert ("raspberry", True) in [(p.name, p.in_season) for p in result.produce]
@@ -239,7 +266,7 @@ def test_recheck_unknown_recipe(fakes):
     "indices",
     [
         [],
-        [4],  # out of range (4 lines: 0-3)
+        [5],  # out of range (5 lines: 0-4)
         [-1],
         list(range(recipe_checker.MAX_RECHECK_LINES + 1)),
     ],
@@ -266,4 +293,6 @@ def test_recheck_sends_claude_matches_for_alias_suggestions(fakes):
     recipe_id = check_recipe(URL, "3000").recipe_id
     recheck_lines(recipe_id, [2], "3000")
 
-    assert fakes.suggestions == [(["20 rasberries"], [[LlmMatch("raspberry", "raspberry")]])]
+    assert fakes.suggestions == [
+        (["20 rasberries"], [[LlmMatch("raspberry", "raspberry")]])
+    ]
