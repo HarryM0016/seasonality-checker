@@ -153,9 +153,9 @@ def test_check_recipe_labels_each_line(fakes):
 def test_check_recipe_reports_seasonality(fakes):
     result = check_recipe(URL, "3000", month=7)
 
-    assert [(p.name, p.in_season) for p in result.produce] == [
-        ("lemon", True),
-        ("testherb", None),  # no data for this climate: shown, but not scored
+    assert [(p.name, p.season_start, p.season_end, p.in_season) for p in result.produce] == [
+        ("lemon", 6, 9, True),
+        ("testherb", None, None, None),  # no data for this climate: shown, but not scored
     ]
     assert len(result.monthly_scores) == 12
 
