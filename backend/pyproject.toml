@@ -29,4 +29,7 @@ data = ["numpy", "pandas", "geopandas", "rasterio", "xarray", "netCDF4"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-m 'not llm'"
-markers = ["llm: calls the Claude API (costs tokens); run with `pytest -m llm`"]
+markers = [
+        "llm: calls the Claude API (costs tokens); run with `pytest -m llm`",
+        "db: connects to the database; run with `pytest -m db`"
+    ]

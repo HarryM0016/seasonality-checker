@@ -22,7 +22,7 @@ python scripts/check_recipe.py URL --postcode 3000
 
 ### Frontend
 
-Requires Node.js 22.12+
+Requires Node.js 24.15+ and npm 10.9+
 
 ```
 cd frontend
