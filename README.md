@@ -22,8 +22,13 @@ python scripts/check_recipe.py URL --postcode 3000
 
 ### Frontend
 
+Requires Node.js 22.12+
+
 ```
 cd frontend
 npm install
 npm run dev
+
+npm test
+npm run lint
 ```
