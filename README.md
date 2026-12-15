@@ -2,7 +2,9 @@
 
 Repo for the seasonality checker app that takes a recipe and returns if the ingredients used are in season.
 
-### Setup
+## Setup
+
+### Backend
 
 ```
 cd backend
@@ -16,4 +18,12 @@ pip install -e . --group dev
 pytest                                      # free tests
 pytest -m llm                               # Claude API tests (costs tokens)
 python scripts/check_recipe.py URL --postcode 3000
+```
+
+### Frontend
+
+```
+cd frontend
+npm install
+npm run dev
 ```
