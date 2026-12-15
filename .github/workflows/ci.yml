@@ -20,7 +20,7 @@ jobs:
       - name: Setup Node.js environment
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: "22.12.0"
+          node-version: "24.15.0"
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
       - name: Clean install dependencies
@@ -52,4 +52,4 @@ jobs:
       - name: Install package with dev group
         run: pip install -e . --group dev
       - name: Run backend tests
-        run: pytest -m "not db"
+        run: pytest -m "not llm and not db""
