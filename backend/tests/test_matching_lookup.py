@@ -6,7 +6,7 @@ Unit tests check individual matching rules against a small in-memory alias list.
 
 Run:
     pytest tests/test_matching_lookup.py        # needs DATABASE_URL (reads produce_alias)
-    pytest tests/test_matching_lookup.py -k "not fixture_line"   # unit tests only, no database needed
+    pytest tests/test_matching_lookup.py -m "not db"   # unit tests only, no database needed
 """
 
 import json
@@ -44,7 +44,7 @@ def load_lines() -> list:
 
 # --- Accuracy against the labelled fixtures, one test per scraped line ------
 
-
+@pytest.mark.db
 @pytest.mark.parametrize(
     "case", load_lines(), ids=lambda c: f"{c['recipe']}[{c['index']}] {c['line'][:40]}"
 )

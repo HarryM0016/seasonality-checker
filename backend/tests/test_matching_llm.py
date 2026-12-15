@@ -8,7 +8,8 @@ found nothing (or not everything) in. Those lines are a mix of real misses (miss
 true negatives (pine nuts, "Raspberry Coulis"), which is what users will tick and send.
 
 Run:
-    pytest              # offline checks only (fixture validation, response parsing)
+    pytest              # offline checks only
+    pytest -m db        # needs DATABASE_URL
     pytest -m llm       # also run Claude on each recipe's fallback lines (costs tokens, needs DATABASE_URL)
 """
 
@@ -49,9 +50,9 @@ def compare(expected: set[str], actual: set[str]) -> tuple[set[str], set[str]]:
     return expected - actual, actual - expected
 
 
-# --- Offline: make sure the fixtures themselves are valid -------------------
+# --- db: make sure the fixtures themselves are valid -------------------
 
-
+@pytest.mark.db
 @pytest.mark.parametrize("recipe", RECIPES, ids=lambda r: r["id"])
 def test_fixture_labels_are_known_produce(recipe):
     unknown = expected_produce(recipe) - set(get_produce_names())
