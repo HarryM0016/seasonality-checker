@@ -52,4 +52,4 @@ jobs:
       - name: Install package with dev group
         run: pip install -e . --group dev
       - name: Run backend tests
-        run: pytest -m "not llm and not db""
+        run: pytest -m "not llm and not db"
