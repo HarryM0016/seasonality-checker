@@ -4,12 +4,16 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import "./index.css";
 import App from "./components/App/App.tsx";
 import Home from "./components/Home/Home.tsx";
+import NotFound from "./components/NotFound/NotFound.tsx";
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <App />,
-    children: [{ index: true, element: <Home /> }],
+    children: [
+      { index: true, element: <Home /> },
+      { path: "*", element: <NotFound /> },
+    ],
   },
 ]);
 
