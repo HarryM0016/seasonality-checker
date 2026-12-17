@@ -3,7 +3,7 @@ import "./App.css";
 
 export default function App() {
   return (
-    <div className="app-container">
+    <div>
       <header>
         <h1>Recipe Seasonality Checker</h1>
       </header>
